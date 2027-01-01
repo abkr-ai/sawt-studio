@@ -30,7 +30,9 @@ function $(id) { return document.getElementById(id); }
 var el = {};
 ['ver','ver2','status','timer','meterFill','recBtn','recHint','pickBtn','fileInput','editCard','playBtn',
  'playIcon','playLabel','wave','meta','presetCard','presets','sliderCard','actionCard','processBtn',
- 'exportBtn','newBtn','toast'].forEach(function (id) { el[id] = $(id); });
+ 'exportBtn','newBtn','toast',
+ 'denoise','depth','clarity','reverb','echo','target',
+ 'out-denoise','out-depth','out-clarity','out-reverb','out-echo','out-target'].forEach(function (id) { el[id] = $(id); });
 
 var SLIDERS = ['denoise','depth','clarity','reverb','echo','target'];
 
