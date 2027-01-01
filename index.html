@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>صَوْت | SAWT Studio</title>
 <meta name="description" content="استديو صوت عربي للتسجيل والمعالجة والتصدير من ميكروفون الجوال.">
-<meta name="theme-color" content="#0e1116">
+<meta name="theme-color" content="#f6f7f9">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="صَوْت">
-<link rel="stylesheet" href="styles.css?v=0.1.0">
+<link rel="stylesheet" href="styles.css?v=0.2.0">
 </head>
 <body>
 
@@ -20,7 +20,13 @@
     <span class="logo">صَوْت</span>
     <span class="sub">SAWT Studio</span>
   </div>
-  <span class="ver" id="ver">v0.1.0</span>
+  <button class="icon-btn" id="settingsBtn" type="button" aria-label="الإعدادات" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <path d="M4 7h10M18 7h2M4 17h2M10 17h10"/>
+      <circle cx="16" cy="7" r="2.2"/>
+      <circle cx="8" cy="17" r="2.2"/>
+    </svg>
+  </button>
 </header>
 
 <main>
@@ -35,15 +41,15 @@
     <div class="meter" aria-hidden="true"><div class="meter-fill" id="meterFill"></div></div>
 
     <div class="recwrap">
-      <button class="btn-rec" id="recBtn" aria-label="بدء التسجيل">
+      <button class="btn-rec" id="recBtn" type="button" aria-label="بدء التسجيل">
         <span class="dot"></span>
       </button>
       <span class="hint" id="recHint">اضغط لبدء التسجيل</span>
     </div>
 
     <div class="row center">
-      <button class="btn ghost small" id="pickBtn" type="button">اختيار ملف صوتي</button>
-      <input type="file" id="fileInput" accept="audio/*" hidden>
+      <button class="linkbtn" id="pickBtn" type="button">استيراد ملف صوتي من الجهاز</button>
+      <input type="file" id="fileInput" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.opus,.webm,.flac" hidden>
     </div>
   </section>
 
@@ -60,14 +66,12 @@
     </div>
 
     <canvas id="wave" class="wave" height="72" aria-hidden="true"></canvas>
-
     <div class="meta" id="meta"></div>
   </section>
 
   <!-- التجهيزات -->
   <section class="card" id="presetCard" hidden>
-    <h2>تجهيز تلقائي</h2>
-    <p class="note">اختر نمط الصوت المناسب لتسجيلك، وبيضبط المؤثرات لك.</p>
+    <h2>تجهيز الصوت</h2>
     <div class="presets" id="presets">
       <button data-preset="poetry" type="button">شعري</button>
       <button data-preset="speech" type="button">خطابي</button>
@@ -77,9 +81,32 @@
     </div>
   </section>
 
-  <!-- الضبط -->
-  <section class="card" id="sliderCard" hidden>
-    <h2>الضبط اليدوي</h2>
+  <!-- التنفيذ -->
+  <section class="actions" id="actionCard" hidden>
+    <button class="btn primary" id="processBtn" type="button">معالجة الصوت</button>
+    <button class="btn ghost" id="exportBtn" type="button" disabled>تصدير WAV</button>
+  </section>
+
+  <p class="foot">التسجيل الأصلي محفوظ دائمًا ولا يُستبدل.</p>
+</main>
+
+<!-- شريط الإعدادات -->
+<div class="backdrop" id="backdrop" hidden></div>
+<aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <div class="sheet-head">
+    <h2 id="sheetTitle">الإعدادات</h2>
+    <button class="icon-btn" id="closeSheet" type="button" aria-label="إغلاق">✕</button>
+  </div>
+
+  <div class="sheet-body">
+    <h3>المظهر</h3>
+    <div class="seg" id="themeSeg" role="group" aria-label="المظهر">
+      <button data-theme="light" type="button">فاتح</button>
+      <button data-theme="dark" type="button">داكن</button>
+      <button data-theme="auto" type="button">حسب النظام</button>
+    </div>
+
+    <h3>الضبط اليدوي</h3>
     <div class="sliders">
       <label>
         <span>إزالة الضوضاء</span>
@@ -107,27 +134,21 @@
         <input type="range" id="echo" min="0" max="100" step="1" value="10">
       </label>
       <label>
-        <span>مستوى الصوت النهائي</span>
+        <span>مستوى التصدير</span>
         <output id="out-target">-16 dB</output>
         <input type="range" id="target" min="-20" max="-8" step="1" value="-16">
       </label>
     </div>
-  </section>
 
-  <!-- التنفيذ -->
-  <section class="card actions" id="actionCard" hidden>
-    <button class="btn primary" id="processBtn" type="button">معالجة الصوت</button>
-    <button class="btn ghost" id="exportBtn" type="button" disabled>تصدير WAV</button>
-    <button class="btn ghost" id="newBtn" type="button">تسجيل جديد</button>
-  </section>
+    <h3>التسجيل</h3>
+    <button class="btn wide" id="newBtn" type="button">تسجيل جديد</button>
 
-  <p class="foot">
-    النسخة التجريبية <span id="ver2">v0.1.0</span> · التسجيل الأصلي محفوظ دائمًا ولا يُحذف.
-  </p>
-</main>
+    <p class="about" id="about">صَوْت | SAWT Studio</p>
+  </div>
+</aside>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=0.1.0"></script>
+<script src="app.js?v=0.2.0"></script>
 </body>
 </html>

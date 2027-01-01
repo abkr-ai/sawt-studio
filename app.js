@@ -1,9 +1,11 @@
-/* صَوْت | SAWT Studio — v0.1.0
-   استديو صوت عربي: تسجيل، معالجة، مقارنة، تصدير WAV.
+/* صَوْت | SAWT Studio — v0.2.0
+   تسجيل، استيراد، معالجة، مقارنة، تصدير WAV.
    المعالجة غير تدميرية: التسجيل الأصلي يبقى دائمًا في الذاكرة. */
 'use strict';
 
-var APP_VERSION = 'v0.1.0';
+var APP_VERSION = 'v0.2.0';
+var THEME_KEY = 'sawt-theme';
+var MAX_IMPORT_BYTES = 60 * 1024 * 1024;
 
 var PRESETS = {
   poetry:    { label: 'شعري',       denoise: 40, depth: 55, clarity: 45, reverb: 28, echo: 22, target: -15, room: 2.2 },
@@ -22,17 +24,20 @@ var state = {
   preset: 'voiceover',
   params: { denoise: 45, depth: 35, clarity: 40, reverb: 15, echo: 10, target: -16, room: 2.2 },
   rec: { recorder: null, chunks: [], stream: null, startedAt: 0, tick: null, analyser: null, raf: 0 },
-  busy: false
+  busy: false,
+  theme: 'light'
 };
 
 /* ---------- عناصر الواجهة ---------- */
 function $(id) { return document.getElementById(id); }
 var el = {};
-['ver','ver2','status','timer','meterFill','recBtn','recHint','pickBtn','fileInput','editCard','playBtn',
- 'playIcon','playLabel','wave','meta','presetCard','presets','sliderCard','actionCard','processBtn',
- 'exportBtn','newBtn','toast',
+['status','timer','meterFill','recBtn','recHint','pickBtn','fileInput','editCard','playBtn',
+ 'playIcon','playLabel','wave','meta','presetCard','presets','actionCard','processBtn',
+ 'exportBtn','toast','settingsBtn','sheet','backdrop','closeSheet','themeSeg','newBtn','about',
  'denoise','depth','clarity','reverb','echo','target',
- 'out-denoise','out-depth','out-clarity','out-reverb','out-echo','out-target'].forEach(function (id) { el[id] = $(id); });
+ 'out-denoise','out-depth','out-clarity','out-reverb','out-echo','out-target'].forEach(function (id) {
+  el[id] = $(id);
+});
 
 var SLIDERS = ['denoise','depth','clarity','reverb','echo','target'];
 
@@ -41,7 +46,13 @@ function toast(msg, ms) {
   el.toast.textContent = msg;
   el.toast.classList.add('show');
   clearTimeout(toast._t);
-  toast._t = setTimeout(function () { el.toast.classList.remove('show'); }, ms || 2600);
+  toast._t = setTimeout(function () { el.toast.classList.remove('show'); }, ms || 3000);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
 }
 
 function fmtTime(sec) {
@@ -51,8 +62,8 @@ function fmtTime(sec) {
 }
 
 function fmtSize(bytes) {
-  if (bytes > 1048576) return (bytes / 1048576).toFixed(1) + ' م.ب';
-  return Math.round(bytes / 1024) + ' ك.ب';
+  if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' م.ب';
+  return Math.max(1, Math.round(bytes / 1024)) + ' ك.ب';
 }
 
 function getCtx() {
@@ -68,6 +79,62 @@ function setBusy(on, label) {
   state.busy = on;
   el.processBtn.disabled = on || !state.original;
   el.processBtn.textContent = on ? (label || 'جاري المعالجة…') : 'معالجة الصوت';
+}
+
+/* ---------- المظهر ---------- */
+function readStoredTheme() {
+  try {
+    var t = localStorage.getItem(THEME_KEY);
+    if (t === 'light' || t === 'dark' || t === 'auto') return t;
+  } catch (e) {}
+  return 'light';
+}
+
+function resolveTheme(pref) {
+  if (pref === 'auto') {
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  return pref;
+}
+
+function applyTheme(pref, persist) {
+  state.theme = pref;
+  var resolved = resolveTheme(pref);
+  document.documentElement.setAttribute('data-theme', resolved);
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0e1116' : '#f5f7fa');
+  var btns = document.querySelectorAll('#themeSeg button');
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].classList.toggle('active', btns[i].getAttribute('data-theme') === pref);
+  }
+  if (persist) {
+    try { localStorage.setItem(THEME_KEY, pref); } catch (e) {}
+  }
+}
+
+/* ---------- شريط الإعدادات ---------- */
+var sheetTimer = null;
+
+function openSheet() {
+  clearTimeout(sheetTimer);
+  el.sheet.hidden = false;
+  el.backdrop.hidden = false;
+  el.sheet.classList.add('open');
+  el.backdrop.classList.add('show');
+  el.settingsBtn.setAttribute('aria-expanded', 'true');
+}
+
+function closeSheet() {
+  el.sheet.classList.remove('open');
+  el.backdrop.classList.remove('show');
+  el.settingsBtn.setAttribute('aria-expanded', 'false');
+  clearTimeout(sheetTimer);
+  sheetTimer = setTimeout(function () {
+    if (!el.sheet.classList.contains('open')) {
+      el.sheet.hidden = true;
+      el.backdrop.hidden = true;
+    }
+  }, 300);
 }
 
 /* ---------- التسجيل ---------- */
@@ -189,37 +256,53 @@ function resetToIdle() {
   el.timer.textContent = '00:00';
 }
 
-/* ---------- تحميل ملف صوتي ---------- */
+/* ---------- الاستيراد ---------- */
 async function loadBlob(blob, name) {
+  if (!blob || blob.size === 0) {
+    toast('الملف فاضي. جرّب ملف ثاني.');
+    return;
+  }
+  if (blob.size > MAX_IMPORT_BYTES) {
+    toast('الملف كبير (' + fmtSize(blob.size) + '). الحد ' + fmtSize(MAX_IMPORT_BYTES) + '.');
+    return;
+  }
+  stopPlayback();
+  var prevStatus = el.status.textContent;
+  el.status.textContent = 'جاري تحميل الملف…';
+  el.pickBtn.disabled = true;
   try {
     var ctx = getCtx();
     var arr = await blob.arrayBuffer();
     var buffer = await ctx.decodeAudioData(arr.slice(0));
+    if (!buffer || !buffer.length) throw new Error('empty');
     state.original = { buffer: buffer, blob: blob, name: name, mime: blob.type || '' };
     state.processed = null;
     afterLoad();
+    toast('تم تحميل: ' + name, 2200);
   } catch (e) {
-    toast('ما قدرت أقرأ هذا الملف الصوتي. جرّب صيغة WAV أو M4A أو WebM.');
-    resetToIdle();
+    el.status.textContent = prevStatus;
+    toast('ما قدرت أقرأ هذا الملف. الصيغ المدعومة: WAV و MP3 و M4A و OGG و WebM.', 4200);
+  } finally {
+    el.pickBtn.disabled = false;
   }
 }
 
 function afterLoad() {
   el.editCard.hidden = false;
   el.presetCard.hidden = false;
-  el.sliderCard.hidden = false;
   el.actionCard.hidden = false;
   el.exportBtn.disabled = true;
   el.playBtn.disabled = false;
   setBusy(false);
   el.status.textContent = 'التسجيل جاهز';
+  el.recHint.textContent = 'اضغط لتسجيل جديد';
   el.timer.textContent = fmtTime(state.original.buffer.duration);
   setAB('original');
   drawWaveform(state.original.buffer);
   var b = state.original.buffer;
-  el.meta.textContent = state.original.name + ' · ' + fmtTime(b.duration) + ' · ' +
-    (b.sampleRate / 1000).toFixed(1) + ' ك.هرتز · ' +
-    (state.original.blob ? fmtSize(state.original.blob.size) : '');
+  el.meta.innerHTML = '<bdi>' + escapeHtml(state.original.name) + '</bdi> · <bdi>' + fmtTime(b.duration) +
+    '</bdi> · <bdi>' + (b.sampleRate / 1000).toFixed(1) + '</bdi> ك.هرتز · <bdi>' +
+    (state.original.blob ? fmtSize(state.original.blob.size) : '') + '</bdi>';
   applyPreset(state.preset, true);
 }
 
@@ -237,7 +320,8 @@ function drawWaveform(buffer) {
   var cols = Math.min(320, Math.max(80, Math.floor(w / 2)));
   var step = Math.floor(data.length / cols) || 1;
   var mid = h / 2;
-  g.fillStyle = '#3fbf8f';
+  var color = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#0f8a6b';
+  g.fillStyle = color;
   for (var i = 0; i < cols; i++) {
     var start = i * step, peak = 0;
     for (var j = 0; j < step; j += 4) {
@@ -316,7 +400,7 @@ function applyPreset(key, silent) {
   for (var i = 0; i < chips.length; i++) {
     chips[i].classList.toggle('active', chips[i].getAttribute('data-preset') === key);
   }
-  if (!silent) toast('تم اختيار نمط ' + p.label);
+  if (!silent) toast('تم اختيار نمط ' + p.label, 1800);
 }
 
 function syncSliderOutputs() {
@@ -387,7 +471,7 @@ function makeIR(offline, seconds, sr) {
     for (var i = 0; i < len; i++) {
       var t = i / len;
       var noise = Math.random() * 2 - 1;
-      lp = lp * 0.62 + noise * 0.38;          // تنعيم: غرفة أدفأ
+      lp = lp * 0.62 + noise * 0.38;
       var env = Math.pow(1 - t, 2.4);
       var att = i < fade ? i / fade : 1;
       d[i] = lp * env * att * 0.85;
@@ -550,10 +634,10 @@ async function processAudio() {
     el.exportBtn.disabled = false;
     el.status.textContent = 'المعالجة جاهزة';
     setAB('processed');
-    toast('تمت المعالجة. اضغط تشغيل للمقارنة.');
+    toast('تمت المعالجة. اضغط تشغيل للمقارنة.', 2600);
   } catch (e) {
     el.status.textContent = 'تعذّرت المعالجة';
-    toast('صار خطأ في المعالجة. جرّب تسجيل أقصر أو متصفح ثاني.');
+    toast('صار خطأ في المعالجة. جرّب تسجيل أقصر أو متصفح ثاني.', 4000);
   } finally {
     setBusy(false);
   }
@@ -613,17 +697,25 @@ function stamp() {
 }
 
 function exportWav() {
-  if (!state.processed) { toast('اعمل معالجة أولًا.'); return; }
-  var blob = encodeWav(state.processed, 16);
+  if (!state.processed) { toast('اعمل معالجة أولًا.', 2400); return; }
+  var name = 'sawt-' + stamp() + '.wav';
+  var blob;
+  try {
+    blob = encodeWav(state.processed, 16);
+  } catch (e) {
+    toast('تعذّر تجهيز الملف. جرّب تسجيل أقصر.', 3600);
+    return;
+  }
   var url = URL.createObjectURL(blob);
   var a = document.createElement('a');
   a.href = url;
-  a.download = 'sawt-' + stamp() + '.wav';
+  a.download = name;
+  a.rel = 'noopener';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-  toast('تم تصدير الملف: ' + a.download);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  toast('تم التصدير: ' + name + ' · ' + fmtSize(blob.size), 4200);
 }
 
 /* ---------- الأحداث ---------- */
@@ -666,22 +758,34 @@ SLIDERS.forEach(function (id) {
     var chips = document.querySelectorAll('#presets button');
     for (var i = 0; i < chips.length; i++) chips[i].classList.remove('active');
     state.preset = 'custom';
-    if (id === 'reverb') {
-      state.params.room = 0.8 + (v / 100) * 2.4;
-    }
+    if (id === 'reverb') state.params.room = 0.8 + (v / 100) * 2.4;
   });
 });
 
 el.processBtn.addEventListener('click', processAudio);
 el.exportBtn.addEventListener('click', exportWav);
 
+el.settingsBtn.addEventListener('click', openSheet);
+el.closeSheet.addEventListener('click', closeSheet);
+el.backdrop.addEventListener('click', closeSheet);
+document.addEventListener('keydown', function (ev) {
+  if (ev.key === 'Escape' && el.sheet.classList.contains('open')) closeSheet();
+});
+
+el.themeSeg.addEventListener('click', function (ev) {
+  var b = ev.target.closest('button[data-theme]');
+  if (!b) return;
+  applyTheme(b.getAttribute('data-theme'), true);
+  if (state.original) drawWaveform(state.original.buffer);
+});
+
 el.newBtn.addEventListener('click', function () {
+  closeSheet();
   stopPlayback();
   state.original = null;
   state.processed = null;
   el.editCard.hidden = true;
   el.presetCard.hidden = true;
-  el.sliderCard.hidden = true;
   el.actionCard.hidden = true;
   el.exportBtn.disabled = true;
   el.processBtn.disabled = true;
@@ -692,9 +796,16 @@ window.addEventListener('resize', function () {
   if (state.original) drawWaveform(state.original.buffer);
 });
 
+if (window.matchMedia) {
+  var mq = window.matchMedia('(prefers-color-scheme: dark)');
+  var onScheme = function () { if (state.theme === 'auto') applyTheme('auto', false); };
+  if (mq.addEventListener) mq.addEventListener('change', onScheme);
+  else if (mq.addListener) mq.addListener(onScheme);
+}
+
 /* ---------- تهيئة ---------- */
-el.ver.textContent = APP_VERSION;
-el.ver2.textContent = APP_VERSION;
+applyTheme(readStoredTheme(), false);
+el.about.textContent = 'صَوْت | SAWT Studio · ' + APP_VERSION;
 applyPreset('voiceover', true);
 el.processBtn.disabled = true;
 syncSliderOutputs();
