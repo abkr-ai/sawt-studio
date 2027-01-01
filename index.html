@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>صَوْت | SAWT Studio</title>
+<meta name="description" content="استديو صوت عربي للتسجيل والمعالجة والتصدير من ميكروفون الجوال.">
+<meta name="theme-color" content="#0e1116">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="صَوْت">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">صَوْت</span>
+    <span class="sub">SAWT Studio</span>
+  </div>
+  <span class="ver" id="ver">v0.1.0</span>
+</header>
+
+<main>
+
+  <!-- التسجيل -->
+  <section class="card">
+    <div class="row space">
+      <span class="status" id="status">جاهز للتسجيل</span>
+      <span class="timer" id="timer">00:00</span>
+    </div>
+
+    <div class="meter" aria-hidden="true"><div class="meter-fill" id="meterFill"></div></div>
+
+    <div class="recwrap">
+      <button class="btn-rec" id="recBtn" aria-label="بدء التسجيل">
+        <span class="dot"></span>
+      </button>
+      <span class="hint" id="recHint">اضغط لبدء التسجيل</span>
+    </div>
+
+    <div class="row center">
+      <button class="btn ghost small" id="pickBtn" type="button">اختيار ملف صوتي</button>
+      <input type="file" id="fileInput" accept="audio/*" hidden>
+    </div>
+  </section>
+
+  <!-- المشغل والمقارنة -->
+  <section class="card" id="editCard" hidden>
+    <div class="row space">
+      <button class="btn" id="playBtn" type="button">
+        <span id="playIcon">▶</span> <span id="playLabel">تشغيل</span>
+      </button>
+      <div class="ab" role="group" aria-label="مقارنة الصوت">
+        <button class="ab-btn active" data-ab="original" type="button">الأصلي</button>
+        <button class="ab-btn" data-ab="processed" type="button" disabled>بعد المعالجة</button>
+      </div>
+    </div>
+
+    <canvas id="wave" class="wave" height="72" aria-hidden="true"></canvas>
+
+    <div class="meta" id="meta"></div>
+  </section>
+
+  <!-- التجهيزات -->
+  <section class="card" id="presetCard" hidden>
+    <h2>تجهيز تلقائي</h2>
+    <p class="note">اختر نمط الصوت المناسب لتسجيلك، وبيضبط المؤثرات لك.</p>
+    <div class="presets" id="presets">
+      <button data-preset="poetry" type="button">شعري</button>
+      <button data-preset="speech" type="button">خطابي</button>
+      <button data-preset="husseini" type="button">حسيني</button>
+      <button data-preset="voiceover" type="button">تعليق صوتي</button>
+      <button data-preset="cinematic" type="button">سينمائي</button>
+    </div>
+  </section>
+
+  <!-- الضبط -->
+  <section class="card" id="sliderCard" hidden>
+    <h2>الضبط اليدوي</h2>
+    <div class="sliders">
+      <label>
+        <span>إزالة الضوضاء</span>
+        <output id="out-denoise">45</output>
+        <input type="range" id="denoise" min="0" max="100" step="1" value="45">
+      </label>
+      <label>
+        <span>عمق الصوت</span>
+        <output id="out-depth">35</output>
+        <input type="range" id="depth" min="0" max="100" step="1" value="35">
+      </label>
+      <label>
+        <span>وضوح الحروف</span>
+        <output id="out-clarity">40</output>
+        <input type="range" id="clarity" min="0" max="100" step="1" value="40">
+      </label>
+      <label>
+        <span>الصدى المكاني</span>
+        <output id="out-reverb">15</output>
+        <input type="range" id="reverb" min="0" max="100" step="1" value="15">
+      </label>
+      <label>
+        <span>تكرار الصوت</span>
+        <output id="out-echo">10</output>
+        <input type="range" id="echo" min="0" max="100" step="1" value="10">
+      </label>
+      <label>
+        <span>مستوى الصوت النهائي</span>
+        <output id="out-target">-16 dB</output>
+        <input type="range" id="target" min="-20" max="-8" step="1" value="-16">
+      </label>
+    </div>
+  </section>
+
+  <!-- التنفيذ -->
+  <section class="card actions" id="actionCard" hidden>
+    <button class="btn primary" id="processBtn" type="button">معالجة الصوت</button>
+    <button class="btn ghost" id="exportBtn" type="button" disabled>تصدير WAV</button>
+    <button class="btn ghost" id="newBtn" type="button">تسجيل جديد</button>
+  </section>
+
+  <p class="foot">
+    النسخة التجريبية <span id="ver2">v0.1.0</span> · التسجيل الأصلي محفوظ دائمًا ولا يُحذف.
+  </p>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
