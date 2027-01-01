@@ -57,6 +57,10 @@ https://abkr-ai.github.io/sawt-studio/
 
 HTML + CSS + JavaScript بدون مكتبات خارجية. Web Audio API للمعالجة (OfflineAudioContext)، MediaRecorder للتسجيل، Service Worker للعمل بدون إنترنت.
 
+## عند إصدار نسخة جديدة
+
+ارفع الملفات، ثم غيّر رقم النسخة في `index.html` داخل `styles.css?v=` و`app.js?v=` حتى تصل التحديثات فورًا بدون كاش قديم. وحدّث `APP_VERSION` في `app.js` و`CHANGELOG.md`.
+
 ## بنية الملفات
 
 ```

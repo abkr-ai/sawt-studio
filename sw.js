@@ -1,7 +1,7 @@
 /* صَوْت | SAWT Studio — service worker
    شبكة أولًا حتى تصل التحديثات فورًا، ونسخة محفوظة للعمل بدون إنترنت. */
 var CACHE = 'sawt-v0.1.0';
-var ASSETS = ['./', './index.html', './styles.css', './app.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+var ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));
